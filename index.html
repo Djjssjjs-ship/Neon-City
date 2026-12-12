@@ -16,7 +16,7 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x07111b);scene.fog=new THREE.FogExp2(0x07111b,.012);
-const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,350);camera.rotation.order='YXZ';
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,350);camera.rotation.order='YXZ';scene.add(camera);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.domElement.tabIndex=0;renderer.domElement.style.touchAction='none';renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x9ac9df,0x14121a,1.5));const moon=new THREE.DirectionalLight(0xb6d9ff,1.5);moon.position.set(-30,55,20);moon.castShadow=true;scene.add(moon);
 function canvasTexture(draw,repeatX=1,repeatY=1){const c=document.createElement('canvas');c.width=256;c.height=256;const x=c.getContext('2d');draw(x);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.colorSpace=THREE.SRGBColorSpace;return t;}
@@ -34,7 +34,7 @@ function building(x,z,w,d,h){addBox(x,h/2,z,w,h,d,wallMat,true);buildings.push({
 // Keep a clear central avenue and spawn area.
 for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){if(Math.abs(i)<2&&Math.abs(j)<2)continue;const x=i*22,z=j*22;building(x,z,12+Math.random()*5,12+Math.random()*5,12+Math.random()*22);}
 for(let i=0;i<34;i++){let x=(Math.random()-.5)*160,z=(Math.random()-.5)*160;if(Math.abs(x)<10&&Math.abs(z)<10){x+=18;}const crate=addBox(x,.6,z,1.2,1.2,1.2,new THREE.MeshStandardMaterial({color:0x58636a,map:concrete}),true);caches.push({mesh:crate,used:false});}
-const player={pos:new THREE.Vector3(0,1.7,4),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,st:100,onGround:true,dead:false};camera.position.copy(player.pos);
+const player={pos:new THREE.Vector3(0,1.7,4),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,st:100,scrap:0,cells:0,onGround:true,dead:false};camera.position.copy(player.pos);
 const keys=Object.create(null);let started=false,locked=false,drag=false,lastX=0,lastY=0,elapsed=0,last=performance.now(),attack=0,grapple=null,toastTime=0;
 const weapon=new THREE.Group();camera.add(weapon);weapon.position.set(.42,-.38,-.72);const forearm=new THREE.Mesh(new THREE.BoxGeometry(.22,.25,.55),new THREE.MeshStandardMaterial({color:0x202b35,metalness:.8,roughness:.3}));forearm.rotation.x=-.2;weapon.add(forearm);const blade=new THREE.Mesh(new THREE.ConeGeometry(.105,.9,3),mats.metal);blade.rotation.x=-Math.PI/2;blade.position.set(0,.02,-.56);weapon.add(blade);const bladeStripe=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,.62),mats.cyan);bladeStripe.position.set(.11,.02,-.53);weapon.add(bladeStripe);
 let rope=null;const ropeMat=new THREE.LineBasicMaterial({color:0x29dfff});
