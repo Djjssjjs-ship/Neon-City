@@ -5,12 +5,14 @@
 <title>NEON DEAD — Afterlight</title>
 <style>
 :root{--cyan:#42eaff;--pink:#ff397f}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#050a12;color:#eafaff;font-family:Arial,sans-serif}canvas{display:block}#screen{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:radial-gradient(ellipse at center,#173347,#050910 70%)}.panel{width:min(650px,92vw);padding:34px;border:1px solid #42eaff88;background:#07131e;box-shadow:0 0 55px #00dfff22}.tag{color:var(--cyan);font-size:11px;letter-spacing:.25em}.logo{font-size:clamp(46px,9vw,84px);font-weight:900;letter-spacing:-.07em;margin:8px 0;text-shadow:4px 4px #ff397f}.logo span{color:var(--cyan)}p{color:#abc5d0;line-height:1.6}button{background:var(--cyan);border:0;padding:15px 26px;font-weight:900;letter-spacing:.12em;cursor:pointer;color:#03121a}button:hover{background:#fff}.hint{font-size:12px;color:#8aa8b5}#hud{display:none;position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}.top{position:absolute;top:18px;left:20px;right:20px;display:flex;justify-content:space-between}.brand{font-weight:900;letter-spacing:.15em;color:var(--cyan)}.small{font-size:12px;color:#c4e0e8;letter-spacing:.1em;margin-top:5px}.cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:24px;color:#d9ffff}.bottom{position:absolute;bottom:20px;left:22px;right:22px;display:flex;justify-content:space-between;align-items:end}.meter{width:180px;height:7px;background:#263640;margin:7px 0 12px}.fill{height:100%;background:var(--cyan);width:100%}.hp{background:#ff477d}.weapon{text-align:right;color:var(--cyan);font-size:12px;letter-spacing:.1em}#toast{position:absolute;top:23%;left:50%;transform:translateX(-50%);color:var(--cyan);font-size:12px;letter-spacing:.15em}#help{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);font-size:11px;color:#9bb5c0;pointer-events:none;white-space:nowrap}#dead{display:none;position:fixed;inset:0;z-index:6;place-items:center;background:#03070ddd;text-align:center}.red{color:#ff477d}
+#mapPanel{display:none;position:fixed;z-index:8;right:18px;top:70px;width:min(420px,46vw);max-height:78vh;padding:10px;background:#06131eee;border:1px solid #42eaff99;box-shadow:0 0 30px #00dfff33;pointer-events:auto}#mapPanel.open{display:block}#mapPanel .mapHead{display:flex;justify-content:space-between;color:var(--cyan);font-size:11px;letter-spacing:.15em;margin-bottom:8px}#mapPanel img{display:block;width:100%;max-height:68vh;object-fit:contain;background:#071b2b}#mapPanel small{display:block;color:#91aebb;font-size:10px;margin-top:6px}
 </style>
 </head>
 <body>
-<div id="screen"><div class="panel"><div class="tag">NIGHTFALL PROTOCOL // DISTRICT 09</div><div class="logo">NEON <span>DEAD</span></div><p>The city went dark. The dead didn't.<br>Scavenge the streets, avoid the infected, and survive until extraction.</p><button id="start">ENTER THE DISTRICT</button><p class="hint">WASD move · Mouse look · Shift sprint · Space jump<br>Left click launch blade · Q attach/release · automatic pull · R fast reel · F pay out · T detach cable · E scavenge</p><p class="hint">If mouse lock is blocked by your browser, hold right mouse and drag to look around.</p></div></div>
+<div id="screen"><div class="panel"><div class="tag">NIGHTFALL PROTOCOL // DISTRICT 09</div><div class="logo">NEON <span>DEAD</span></div><p>The city went dark. The dead didn't.<br>Scavenge the streets, avoid the infected, and survive until extraction.</p><button id="start">ENTER THE DISTRICT</button><p class="hint">WASD move · Mouse look · Shift sprint · Space jump<br>Left click blade strike · Q left grapple · G right grapple · auto pull · R fast reel · F pay out · M map · T detach cable · E scavenge</p><p class="hint">If mouse lock is blocked by your browser, hold right mouse and drag to look around.</p></div></div>
 <div id="hud"><div class="top"><div><div class="brand">NEON DEAD / AFTERLIGHT</div><div class="small">DISTRICT 09 — LOWER WARD</div></div><div class="small" id="clock">00:00 // NIGHT</div></div><div class="cross">+</div><div id="toast"></div><div class="bottom"><div><div class="small">VITALS <span id="hpnum">100</span>%</div><div class="meter"><div class="fill hp" id="hp"></div></div><div class="small">STAMINA <span id="stnum">100</span>%</div><div class="meter"><div class="fill" id="st"></div></div><div class="small">SCRAP <span id="scrap">0</span> · CELLS <span id="cells">0</span></div></div><div class="weapon">MANTIS-LINK // MK.II DUAL<br><span id="weaponState" style="color:white">TRI-HELIX READY</span><br><span id="hostiles" style="color:#a7c4ce">HOSTILES: 0</span></div></div></div>
-<div id="help">WASD MOVE · SHIFT SPRINT · SPACE JUMP · LMB MANTIS STRIKE · Q GRAPPLE · AUTO PULL · R FAST REEL · F PAY OUT · T CABLE DISCONNECT · V HANDHELD</div>
+<div id="help">WASD MOVE · SHIFT SPRINT · SPACE JUMP · LMB MANTIS STRIKE · Q LEFT GRAPPLE · G RIGHT GRAPPLE · AUTO PULL · R FAST REEL · F PAY OUT · M MAP · T CABLE DISCONNECT · V HANDHELD</div>
+<div id="mapPanel"><div class="mapHead"><span>VESPER CITY // DISTRICT MAP</span><span>M TO CLOSE</span></div><img alt="Vesper City six-district structural map" src="https://raw.githubusercontent.com/Hiraeth010/neon-district/main/public/blueprint/city-blueprint.svg"><small>Map artwork and layout by Hiraeth010 / NEON DISTRICT contributors · MIT. Reference blueprint; the current playable world remains its own smaller district.</small></div>
 <div id="dead"><div><div class="tag red">SIGNAL LOST</div><h1>YOU FLATLINED</h1><p>District 09 keeps what it takes.</p><button onclick="location.reload()">REDEPLOY</button></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -135,7 +137,7 @@ async function initCharacterPhysics(){
 }
 const physicsReady=initCharacterPhysics();
 
-const keys=Object.create(null);let started=false,locked=false,drag=false,lastX=0,lastY=0,elapsed=0,last=performance.now(),attack=0,grapple=null,toastTime=0;
+const keys=Object.create(null);let started=false,locked=false,drag=false,lastX=0,lastY=0,elapsed=0,last=performance.now(),attack=0,grapple=null,grapple2=null,toastTime=0,mapOpen=false;
 // MANTIS-LINK MK.II: true mirrored dual-forearm assemblies.
 // Each sleeve carries two exposed robotic support arms and a double-ended blade.
 const gunmetal=new THREE.MeshStandardMaterial({color:0x202b35,metalness:.88,roughness:.28});
@@ -178,8 +180,8 @@ function createMantisArm(side){
  return {root,blade,supports,petals,side};
 }
 const leftArm=createMantisArm(-1),rightArm=createMantisArm(1);
-const arms=[leftArm,rightArm],tetherArm=rightArm;
-let rope=null;const ropeMat=new THREE.LineBasicMaterial({color:0x29dfff});
+const arms=[leftArm,rightArm],tetherArm=rightArm,leftTetherArm=leftArm;
+let rope=null,rope2=null;const ropeMat=new THREE.LineBasicMaterial({color:0x29dfff}),rope2Mat=new THREE.LineBasicMaterial({color:0xff397f});
 let bladeDetached=false,cableDetached=false,bladeLunge=0,petalOpen=0;
 function say(s){$('toast').textContent=s;toastTime=2;}
 function askLock(){try{const p=renderer.domElement.requestPointerLock?.();if(p?.catch)p.catch(()=>say('MOUSE LOCK BLOCKED — HOLD RIGHT CLICK AND DRAG'));}catch(e){say('HOLD RIGHT CLICK AND DRAG TO LOOK');}}
@@ -193,7 +195,7 @@ renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
  document.addEventListener('pointercancel',()=>{drag=false;});
  document.addEventListener('pointermove',e=>{if(!started)return;if(locked){turn(e.movementX,e.movementY);}else if(drag){turn(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}});
 function turn(dx,dy){player.yaw-=dx*.0022;player.pitch-=dy*.0022;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch));camera.rotation.set(player.pitch,player.yaw,0);}
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyQ'&&started)toggleTether();if(!e.repeat&&e.code==='KeyE'&&started)scavenge();if(!e.repeat&&e.code==='KeyT'&&started){cableDetached=!cableDetached;if(cableDetached&&grapple){grapple=null;if(rope){scene.remove(rope);rope=null;}}say(cableDetached?'TETHER DISCONNECTED FROM BLADE':'TETHER RECONNECTED TO BLADE');}if(!e.repeat&&e.code==='KeyV'&&started){bladeDetached=!bladeDetached;say(bladeDetached?'BLADE ASSEMBLIES DETACHED — HANDHELD MODE':'BLADE ASSEMBLIES DOCKED TO SUPPORT ARMS');}});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyQ'&&started)toggleTether(0);if(!e.repeat&&e.code==='KeyG'&&started)toggleTether(1);if(!e.repeat&&e.code==='KeyM'&&started){mapOpen=!mapOpen;$('mapPanel').classList.toggle('open',mapOpen);}if(!e.repeat&&e.code==='KeyE'&&started)scavenge();if(!e.repeat&&e.code==='KeyT'&&started){cableDetached=!cableDetached;if(cableDetached&&grapple){grapple=null;if(rope){scene.remove(rope);rope=null;}}say(cableDetached?'TETHER DISCONNECTED FROM BLADE':'TETHER RECONNECTED TO BLADE');}if(!e.repeat&&e.code==='KeyV'&&started){bladeDetached=!bladeDetached;say(bladeDetached?'BLADE ASSEMBLIES DETACHED — HANDHELD MODE':'BLADE ASSEMBLIES DOCKED TO SUPPORT ARMS');}});
  document.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;drag=false;});
 function floorHeight(x,z){const sx=x>=-5.25&&x<=-2.55&&z>=shopZ-4.9&&z<=shopZ+4.9;if(sx)return Math.max(0,Math.min(3.1,((shopZ+4.9)-z)/9.8*3.1));if(x>=-2.2&&x<=5.55&&z>=shopZ-6.0&&z<=shopZ+2.0)return 3.1;return 0;}
 function blocked(x,z){const feet=player.pos.y-1.7,head=player.pos.y+.12;for(const s of solids){if(Math.abs(x-s.x)<s.w/2+.38&&Math.abs(z-s.z)<s.d/2+.38&&feet<s.yMax-.02&&head>s.yMin+.02)return true;}return false;}
@@ -210,7 +212,16 @@ function move(dx,dz){
  let x=player.pos.x+dx,z=player.pos.z;if(!blocked(x,z))player.pos.x=x;x=player.pos.x;z=player.pos.z+dz;if(!blocked(x,z))player.pos.z=z;
 }
 function strike(){if(attack>0)return;attack=.52;bladeLunge=1;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));let killed=0;for(const z of zombies){if(!z.alive)continue;const d=z.mesh.position.clone().sub(player.pos);const dist=d.length();d.y=0;if(dist<3.3&&f.dot(d.normalize())>.2){z.hp-=2;z.mesh.position.addScaledVector(f,1);if(z.hp<=0){z.alive=false;scene.remove(z.mesh);player.scrap++;killed++;}}}say(killed?'INFECTED DOWN // +1 SCRAP':'BLADE SWING');}
-function toggleTether(){if(cableDetached){say('TETHER DISCONNECTED // PRESS T TO RECONNECT');return;}if(grapple){grapple=null;if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}say('GRAPPLE RELEASED // MOMENTUM KEPT');return;}const dir=new THREE.Vector3(-Math.sin(player.yaw),Math.sin(player.pitch),-Math.cos(player.yaw)).normalize();const ray=new THREE.Raycaster(player.pos,dir,0,36.6);let target=null,dist=36.6;for(const b of buildings){const a=new THREE.Box3(new THREE.Vector3(b.x-b.w/2,0,b.z-b.d/2),new THREE.Vector3(b.x+b.w/2,b.h,b.z+b.d/2));const hit=ray.ray.intersectBox(a,new THREE.Vector3());if(hit){const d=hit.distanceTo(player.pos);if(d>3&&d<dist){dist=d;target=hit;}}}if(target){const length=Math.min(dist,36.6);grapple={point:target.clone(),length,restLength:length};const toward=target.clone().sub(player.pos).normalize();const tangent=new THREE.Vector3().crossVectors(toward,new THREE.Vector3(0,1,0)).normalize();if(tangent.lengthSq()>.01)player.vel.addScaledVector(tangent,2.5);say('GRAPPLE LOCKED // SWING • R REEL • F PAY OUT');}else say('NO ANCHOR IN RANGE');}
+function toggleTether(slot=0){
+ if(cableDetached){say('TETHER DISCONNECTED // PRESS T TO RECONNECT');return;}
+ const current=slot===0?grapple:grapple2;
+ if(current){if(slot===0)grapple=null;else grapple2=null;say((slot===0?'LEFT':'RIGHT')+' GRAPPLE RELEASED // MOMENTUM KEPT');return;}
+ const dir=new THREE.Vector3(-Math.sin(player.yaw),Math.sin(player.pitch),-Math.cos(player.yaw)).normalize();
+ const ray=new THREE.Raycaster(player.pos,dir,0,36.6);let target=null,dist=36.6;
+ for(const b of buildings){const box=new THREE.Box3(new THREE.Vector3(b.x-b.w/2,0,b.z-b.d/2),new THREE.Vector3(b.x+b.w/2,b.h,b.z+b.d/2));const hit=ray.ray.intersectBox(box,new THREE.Vector3());if(hit){const d=hit.distanceTo(player.pos);if(d>3&&d<dist){dist=d;target=hit;}}}
+ if(target){const hook={point:target.clone(),length:dist,restLength:dist};if(slot===0)grapple=hook;else grapple2=hook;const toward=target.clone().sub(player.pos).normalize();const tangent=new THREE.Vector3().crossVectors(toward,new THREE.Vector3(0,1,0)).normalize();if(tangent.lengthSq()>.01)player.vel.addScaledVector(tangent,2.5);say((slot===0?'LEFT':'RIGHT')+' GRAPPLE LOCKED // PULL • SWING • RELEASE');}
+ else say('NO ANCHOR IN 120 FT RANGE');
+}
 function scavenge(){let best=null,dist=2.8;for(const c of caches){if(c.used)continue;const d=c.mesh.position.distanceTo(player.pos);if(d<dist){dist=d;best=c;}}if(!best){say('NO CACHE IN REACH');return;}best.used=true;scene.remove(best.mesh);if(Math.random()<.7)player.scrap+=2;else player.cells++;say('CACHE LOOTED');}
 // Graveyard Shift (MIT) navigation integration: original walkability grid + Dijkstra flow field.
 const zombieNavGrid=buildGrid(
@@ -246,7 +257,7 @@ function updateZombies(dt){
  }
  $('hostiles').textContent='HOSTILES: '+count;
 }
-function update(dt){if(!started||player.dead)return;elapsed+=dt;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const wish=new THREE.Vector3();if(keys.KeyW)wish.add(f);if(keys.KeyS)wish.sub(f);if(keys.KeyD)wish.add(r);if(keys.KeyA)wish.sub(r);if(wish.lengthSq())wish.normalize();const sprint=(keys.ShiftLeft||keys.ShiftRight)&&player.st>0&&wish.lengthSq()>0;const speed=grapple?2:(sprint?8:5);player.st=sprint?Math.max(0,player.st-25*dt):Math.min(100,player.st+15*dt);player.vel.x+=(wish.x*speed-player.vel.x)*Math.min(1,dt*12);player.vel.z+=(wish.z*speed-player.vel.z)*Math.min(1,dt*12);move(player.vel.x*dt,player.vel.z*dt);
+function update(dt){if(!started||player.dead)return;elapsed+=dt;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const wish=new THREE.Vector3();if(keys.KeyW)wish.add(f);if(keys.KeyS)wish.sub(f);if(keys.KeyD)wish.add(r);if(keys.KeyA)wish.sub(r);if(wish.lengthSq())wish.normalize();const sprint=(keys.ShiftLeft||keys.ShiftRight)&&player.st>0&&wish.lengthSq()>0;const speed=(grapple||grapple2)?2:(sprint?8:5);player.st=sprint?Math.max(0,player.st-25*dt):Math.min(100,player.st+15*dt);player.vel.x+=(wish.x*speed-player.vel.x)*Math.min(1,dt*12);player.vel.z+=(wish.z*speed-player.vel.z)*Math.min(1,dt*12);move(player.vel.x*dt,player.vel.z*dt);
 if(keys.Space&&player.onGround){player.vel.y=6.2;player.onGround=false;}player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;const floorY=1.7+floorHeight(player.pos.x,player.pos.z);if(player.pos.y<floorY){player.pos.y=floorY;player.vel.y=0;player.onGround=true;}
 if(playerCollider)playerCollider.setTranslation({x:player.pos.x,y:player.pos.y-.85,z:player.pos.z},true);
 if(grapple){
@@ -254,7 +265,7 @@ if(grapple){
  // Reeling shortens the allowed radius; projection converts that correction into velocity,
  // preserving tangential swing momentum instead of adding a constant inward spring.
  const previous=player.pos.clone();
- grapple.length=Math.max(4,grapple.length-(keys.KeyF?0:keys.KeyR?12:1.8)*dt);
+ grapple.length=Math.max(4,grapple.length-(keys.KeyF?0:keys.KeyR?22:7)*dt);
  if(keys.KeyF)grapple.length=Math.min(36.6,grapple.length+8*dt);
  const offset=player.pos.clone().sub(grapple.point),distance=offset.length();
  if(distance>0.0001){
@@ -271,7 +282,24 @@ if(grapple){
   if(steer.lengthSq()>.001)player.vel.addScaledVector(steer.normalize(),7*dt);
  }
 }
-camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}if(grapple){
+if(grapple2){
+ const previous2=player.pos.clone();
+ grapple2.length=Math.max(4,grapple2.length-(keys.KeyF?0:keys.KeyR?22:7)*dt);
+ if(keys.KeyF)grapple2.length=Math.min(36.6,grapple2.length+8*dt);
+ const offset2=player.pos.clone().sub(grapple2.point),distance2=offset2.length();
+ if(distance2>0.0001){
+  const radial2=offset2.multiplyScalar(1/distance2);
+  if(distance2>grapple2.length){
+   player.pos.copy(grapple2.point).addScaledVector(radial2,grapple2.length);
+   player.vel.addScaledVector(player.pos.clone().sub(previous2),1/Math.max(dt,.0001));
+   const outward2=player.vel.dot(radial2);if(outward2>0)player.vel.addScaledVector(radial2,-outward2);
+  }
+  const vf2=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),vr2=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),steer2=new THREE.Vector3();
+  if(keys.KeyW)steer2.add(vf2);if(keys.KeyS)steer2.sub(vf2);if(keys.KeyD)steer2.add(vr2);if(keys.KeyA)steer2.sub(vr2);
+  steer2.add(new THREE.Vector3(0,-1,0));steer2.addScaledVector(radial2,-steer2.dot(radial2));if(steer2.lengthSq()>.001)player.vel.addScaledVector(steer2.normalize(),7*dt);
+ }
+}
+camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}if(rope2){scene.remove(rope2);rope2.geometry.dispose();rope2=null;}if(grapple){
  const cableStart=tetherArm.blade.localToWorld(new THREE.Vector3(0,0,-.96));
  const cableEnd=grapple.point,span=cableEnd.clone().sub(cableStart),distance=span.length();
  const slack=Math.max(0,grapple.length-distance),sag=Math.min(3.2,slack*.22);
@@ -279,19 +307,25 @@ camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);
  for(let i=0;i<=12;i++){const t=i/12;const p=cableStart.clone().lerp(cableEnd,t);p.y-=Math.sin(Math.PI*t)*sag;points.push(p);}
  rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),ropeMat);scene.add(rope);
 }
+if(grapple2){
+ const cableStart2=leftTetherArm.blade.localToWorld(new THREE.Vector3(0,0,-.96));
+ const cableEnd2=grapple2.point,dist2=cableEnd2.distanceTo(cableStart2),slack2=Math.max(0,grapple2.length-dist2),sag2=Math.min(3.2,slack2*.22),points2=[];
+ for(let i=0;i<=12;i++){const t=i/12,p=cableStart2.clone().lerp(cableEnd2,t);p.y-=Math.sin(Math.PI*t)*sag2;points2.push(p);}
+ rope2=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points2),rope2Mat);scene.add(rope2);
+}
 attack=Math.max(0,attack-dt);bladeLunge=Math.max(0,bladeLunge-dt*2.7);const thrust=attack>0?Math.sin((.52-attack)/.52*Math.PI):0;
-petalOpen=THREE.MathUtils.damp(petalOpen,grapple?1:0,10,dt);
+petalOpen=THREE.MathUtils.damp(petalOpen,(grapple||grapple2)?1:0,10,dt);
 for(const arm of arms){
  const lead=arm===leftArm?.045:0;
  const localThrust=attack>0?Math.sin(Math.max(0,Math.min(1,(.52-attack-lead)/.52))*Math.PI):0;
  arm.blade.position.z=-localThrust*.48;
  arm.blade.position.y=bladeDetached?-.16:0;
  for(const support of arm.supports){support.position.z=-.48-localThrust*.2+(bladeDetached?-.08:0);}
- for(let i=0;i<3;i++){const a=i*Math.PI*2/3,open=arm===tetherArm&&grapple?petalOpen:0;arm.petals[i].position.x=Math.cos(a)*(.055+open*.105);arm.petals[i].position.y=Math.sin(a)*(.055+open*.105);arm.petals[i].rotation.z=open*.48;}
+ for(let i=0;i<3;i++){const a=i*Math.PI*2/3,open=((arm===tetherArm&&grapple)||(arm===leftTetherArm&&grapple2))?petalOpen:0;arm.petals[i].position.x=Math.cos(a)*(.055+open*.105);arm.petals[i].position.y=Math.sin(a)*(.055+open*.105);arm.petals[i].rotation.z=open*.48;}
  arm.root.rotation.z=arm.side*(.025+Math.sin(elapsed*7+(arm.side<0?0:1))*.008*(wish.lengthSq()?1:0));
 }
 updateZombies(dt);
-$('hp').style.width=Math.max(0,player.hp)+'%';$('hpnum').textContent=Math.max(0,Math.ceil(player.hp));$('st').style.width=player.st+'%';$('stnum').textContent=Math.ceil(player.st);$('scrap').textContent=player.scrap;$('cells').textContent=player.cells;$('weaponState').textContent=bladeDetached?'HANDHELD CONFIG':(grapple?'3-PETAL ANCHOR':'DUAL BLADES READY');$('clock').textContent=new Date(elapsed*1000).toISOString().slice(14,19)+' // NIGHT';if(toastTime>0){toastTime-=dt;if(toastTime<=0)$('toast').textContent='';}if(player.hp<=0){player.dead=true;$('dead').style.display='grid';document.exitPointerLock?.();}}
+$('hp').style.width=Math.max(0,player.hp)+'%';$('hpnum').textContent=Math.max(0,Math.ceil(player.hp));$('st').style.width=player.st+'%';$('stnum').textContent=Math.ceil(player.st);$('scrap').textContent=player.scrap;$('cells').textContent=player.cells;$('weaponState').textContent=bladeDetached?'HANDHELD CONFIG':((grapple&&grapple2)?'DUAL ANCHOR':(grapple||grapple2)?'3-PETAL ANCHOR':'DUAL BLADES READY');$('clock').textContent=new Date(elapsed*1000).toISOString().slice(14,19)+' // NIGHT';if(toastTime>0){toastTime-=dt;if(toastTime<=0)$('toast').textContent='';}if(player.hp<=0){player.dead=true;$('dead').style.display='grid';document.exitPointerLock?.();}}
 function loop(now){const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop);}requestAnimationFrame(loop);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 </script></body></html>
