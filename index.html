@@ -17,7 +17,7 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x07111b);scene.fog=new THREE.FogExp2(0x07111b,.012);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,350);camera.rotation.order='YXZ';
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.domElement.tabIndex=0;renderer.domElement.style.touchAction='none';renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0x9ac9df,0x14121a,1.5));const moon=new THREE.DirectionalLight(0xb6d9ff,1.5);moon.position.set(-30,55,20);moon.castShadow=true;scene.add(moon);
 function canvasTexture(draw,repeatX=1,repeatY=1){const c=document.createElement('canvas');c.width=256;c.height=256;const x=c.getContext('2d');draw(x);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.colorSpace=THREE.SRGBColorSpace;return t;}
 const asphalt=canvasTexture(x=>{x.fillStyle='#171f27';x.fillRect(0,0,256,256);for(let i=0;i<1800;i++){const v=35+Math.random()*45;x.fillStyle='rgba('+v+','+(v+5)+','+(v+10)+',.35)';x.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*3,1+Math.random()*2);}for(let i=0;i<22;i++){x.strokeStyle='rgba(100,150,165,.12)';x.beginPath();x.moveTo(Math.random()*256,Math.random()*256);x.lineTo(Math.random()*256,Math.random()*256);x.stroke();}},8,8);
@@ -43,13 +43,15 @@ function askLock(){try{const p=renderer.domElement.requestPointerLock?.();if(p?.
 $('start').addEventListener('click',()=>{started=true;$('screen').style.display='none';$('hud').style.display='block';askLock();say('SURVIVE THE NIGHT');});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(started&&!locked)say('MOUSE FREE — CLICK GAME OR RIGHT-DRAG TO LOOK');});
 document.addEventListener('pointerlockerror',()=>say('MOUSE LOCK BLOCKED — RIGHT-DRAG TO LOOK'));
-renderer.domElement.addEventListener('mousedown',e=>{if(!started)return;if(e.button===2&&!locked){drag=true;lastX=e.clientX;lastY=e.clientY;}if(e.button===0){if(!locked)askLock();else strike();}});
-window.addEventListener('mouseup',e=>{if(e.button===2)drag=false;});
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
-window.addEventListener('mousemove',e=>{if(!started)return;if(locked){turn(e.movementX,e.movementY);}else if(drag){turn(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}});
+// Unified pointer input: works with pointer lock OR click-and-drag fallback.
+ document.addEventListener('pointerdown',e=>{if(!started)return;if(!locked){drag=true;lastX=e.clientX;lastY=e.clientY;if(e.button===0)askLock();}else if(e.button===0)strike();});
+ document.addEventListener('pointerup',()=>{drag=false;});
+ document.addEventListener('pointercancel',()=>{drag=false;});
+ document.addEventListener('pointermove',e=>{if(!started)return;if(locked){turn(e.movementX,e.movementY);}else if(drag){turn(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}});
 function turn(dx,dy){player.yaw-=dx*.0022;player.pitch-=dy*.0022;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch));camera.rotation.set(player.pitch,player.yaw,0);}
-window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyQ'&&started)toggleTether();if(!e.repeat&&e.code==='KeyE'&&started)scavenge();});
-window.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;drag=false;});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyQ'&&started)toggleTether();if(!e.repeat&&e.code==='KeyE'&&started)scavenge();});
+ document.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;drag=false;});
 function blocked(x,z){for(const s of solids){if(Math.abs(x-s.x)<s.w/2+.38&&Math.abs(z-s.z)<s.d/2+.38)return true;}return false;}
 function move(dx,dz){let x=player.pos.x+dx,z=player.pos.z;if(!blocked(x,z))player.pos.x=x;x=player.pos.x;z=player.pos.z+dz;if(!blocked(x,z))player.pos.z=z;}
 function strike(){if(attack>0)return;attack=.42;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));let killed=0;for(const z of zombies){if(!z.alive)continue;const d=z.mesh.position.clone().sub(player.pos);const dist=d.length();d.y=0;if(dist<3.3&&f.dot(d.normalize())>.2){z.hp-=2;z.mesh.position.addScaledVector(f,1);if(z.hp<=0){z.alive=false;scene.remove(z.mesh);player.scrap++;killed++;}}}say(killed?'INFECTED DOWN // +1 SCRAP':'BLADE SWING');}
