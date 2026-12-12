@@ -9,8 +9,8 @@
 </head>
 <body>
 <div id="screen"><div class="panel"><div class="tag">NIGHTFALL PROTOCOL // DISTRICT 09</div><div class="logo">NEON <span>DEAD</span></div><p>The city went dark. The dead didn't.<br>Scavenge the streets, avoid the infected, and survive until extraction.</p><button id="start">ENTER THE DISTRICT</button><p class="hint">WASD move · Mouse look · Shift sprint · Space jump<br>Left click launch blade · Q fire/retract 120 ft tether · T detach cable · E scavenge</p><p class="hint">If mouse lock is blocked by your browser, hold right mouse and drag to look around.</p></div></div>
-<div id="hud"><div class="top"><div><div class="brand">NEON DEAD / AFTERLIGHT</div><div class="small">DISTRICT 09 — LOWER WARD</div></div><div class="small" id="clock">00:00 // NIGHT</div></div><div class="cross">+</div><div id="toast"></div><div class="bottom"><div><div class="small">VITALS <span id="hpnum">100</span>%</div><div class="meter"><div class="fill hp" id="hp"></div></div><div class="small">STAMINA <span id="stnum">100</span>%</div><div class="meter"><div class="fill" id="st"></div></div><div class="small">SCRAP <span id="scrap">0</span> · CELLS <span id="cells">0</span></div></div><div class="weapon">MANTIS-LINK // MK.I<br><span id="weaponState" style="color:white">TRI-HELIX READY</span><br><span id="hostiles" style="color:#a7c4ce">HOSTILES: 0</span></div></div></div>
-<div id="help">WASD MOVE · SHIFT SPRINT · SPACE JUMP · LMB MANTIS STRIKE · Q TETHER (120 FT) · T CABLE DETACH</div>
+<div id="hud"><div class="top"><div><div class="brand">NEON DEAD / AFTERLIGHT</div><div class="small">DISTRICT 09 — LOWER WARD</div></div><div class="small" id="clock">00:00 // NIGHT</div></div><div class="cross">+</div><div id="toast"></div><div class="bottom"><div><div class="small">VITALS <span id="hpnum">100</span>%</div><div class="meter"><div class="fill hp" id="hp"></div></div><div class="small">STAMINA <span id="stnum">100</span>%</div><div class="meter"><div class="fill" id="st"></div></div><div class="small">SCRAP <span id="scrap">0</span> · CELLS <span id="cells">0</span></div></div><div class="weapon">MANTIS-LINK // MK.II DUAL<br><span id="weaponState" style="color:white">TRI-HELIX READY</span><br><span id="hostiles" style="color:#a7c4ce">HOSTILES: 0</span></div></div></div>
+<div id="help">WASD MOVE · SHIFT SPRINT · SPACE JUMP · LMB MANTIS STRIKE · Q TETHER (120 FT) · T CABLE DISCONNECT · V HANDHELD</div>
 <div id="dead"><div><div class="tag red">SIGNAL LOST</div><h1>YOU FLATLINED</h1><p>District 09 keeps what it takes.</p><button onclick="location.reload()">REDEPLOY</button></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -74,35 +74,51 @@ const bagMat=new THREE.MeshStandardMaterial({color:0x171d27,roughness:.95});for(
 for(let z=-90;z<100;z+=22){const hydrant=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.8,8),new THREE.MeshStandardMaterial({color:0x9e4c42,metalness:.25,roughness:.7}));hydrant.position.set(z%44===0?-9.1:9.1,.52,z);scene.add(hydrant);}
 const player={pos:new THREE.Vector3(0,1.7,4),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,st:100,scrap:0,cells:0,onGround:true,dead:false};camera.position.copy(player.pos);
 const keys=Object.create(null);let started=false,locked=false,drag=false,lastX=0,lastY=0,elapsed=0,last=performance.now(),attack=0,grapple=null,toastTime=0;
-// MANTIS-LINK MK.I: articulated forearm housing, twin launch rails and a triple-helical dagger.
-const weapon=new THREE.Group();camera.add(weapon);weapon.position.set(.42,-.38,-.72);
+// MANTIS-LINK MK.II: true mirrored dual-forearm assemblies.
+// Each sleeve carries two exposed robotic support arms and a double-ended blade.
 const gunmetal=new THREE.MeshStandardMaterial({color:0x202b35,metalness:.88,roughness:.28});
 const darkSteel=new THREE.MeshStandardMaterial({color:0x46545f,metalness:.9,roughness:.22});
 const blueSteel=new THREE.MeshStandardMaterial({color:0x168ba5,metalness:.82,roughness:.24});
-const forearm=new THREE.Mesh(new THREE.BoxGeometry(.28,.3,.62),gunmetal);forearm.rotation.x=-.18;weapon.add(forearm);
-const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.19,.17,.18,8),darkSteel);cuff.rotation.x=Math.PI/2;cuff.position.z=.22;weapon.add(cuff);
-const topPlate=new THREE.Mesh(new THREE.BoxGeometry(.3,.07,.42),darkSteel);topPlate.position.set(0,.17,-.02);weapon.add(topPlate);
-const railL=new THREE.Group(),railR=new THREE.Group();weapon.add(railL,railR);
-for(const [g,x] of [[railL,-.16],[railR,.16]]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.055,.07,1.02),darkSteel);rail.position.set(x,.015,-.62);g.add(rail);const piston=new THREE.Mesh(new THREE.CylinderGeometry(.027,.027,.58,8),blueSteel);piston.rotation.x=Math.PI/2;piston.position.set(x,.07,-.45);g.add(piston);}
-const bladeAssembly=new THREE.Group();weapon.add(bladeAssembly);
-function makeHelixBlade(){
+const bladeSteel=new THREE.MeshStandardMaterial({color:0xa9bbc5,metalness:.94,roughness:.18,side:THREE.DoubleSide});
+const weaponRoot=new THREE.Group();camera.add(weaponRoot);
+function makeHelixSection(direction=-1){
  const geo=new THREE.BufferGeometry(),verts=[],indices=[],steps=24;
- // Three triangular cutting faces twist around the central axis like a spiral dagger.
- for(let i=0;i<=steps;i++){const t=i/steps,z=-.16-t*1.22,r=.115*(1-t)+.006;const twist=t*Math.PI*1.45;
-  for(let k=0;k<3;k++){const a=twist+k*Math.PI*2/3;verts.push(Math.cos(a)*r,Math.sin(a)*r,z);}
+ for(let i=0;i<=steps;i++){const t=i/steps,z=direction*(.12+t*.68),rad=.085*(1-t)+.005,twist=t*Math.PI*1.45;
+  for(let k=0;k<3;k++){const a=twist+k*Math.PI*2/3;verts.push(Math.cos(a)*rad,Math.sin(a)*rad,z);}
  }
  for(let i=0;i<steps;i++)for(let k=0;k<3;k++){const a=i*3+k,b=i*3+(k+1)%3,c=(i+1)*3+k,d=(i+1)*3+(k+1)%3;indices.push(a,c,b,b,c,d);}
  geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));geo.setIndex(indices);geo.computeVertexNormals();
- return new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:0xa9bbc5,metalness:.94,roughness:.18,side:THREE.DoubleSide}));
+ return new THREE.Mesh(geo,bladeSteel);
 }
-const core=makeHelixBlade();bladeAssembly.add(core);
-for(let k=0;k<3;k++){const a=k*Math.PI*2/3;const fin=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,.9),blueSteel);fin.position.set(Math.cos(a)*.075,Math.sin(a)*.075,-.64);fin.rotation.z=a;bladeAssembly.add(fin);}
-bladeAssembly.position.set(0,.025,-.05);
-const petals=[];
-for(let k=0;k<3;k++){const petal=new THREE.Mesh(new THREE.ConeGeometry(.075,.34,3),darkSteel);petal.rotation.x=-Math.PI/2;petal.position.set(Math.cos(k*Math.PI*2/3)*.075,Math.sin(k*Math.PI*2/3)*.075,-1.31);bladeAssembly.add(petal);petals.push(petal);}
-const tip=new THREE.Mesh(new THREE.ConeGeometry(.035,.22,3),blueSteel);tip.rotation.x=-Math.PI/2;tip.position.set(0,0,-1.42);bladeAssembly.add(tip);
+function createMantisArm(side){
+ const root=new THREE.Group();root.position.set(side*.47,-.39,-.78);root.rotation.z=side*.035;weaponRoot.add(root);
+ const sleeve=new THREE.Mesh(new THREE.BoxGeometry(.3,.31,.76),gunmetal);sleeve.rotation.x=-.12;root.add(sleeve);
+ const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.19,.17,.19,8),darkSteel);cuff.rotation.x=Math.PI/2;cuff.position.z=.29;root.add(cuff);
+ const plate=new THREE.Mesh(new THREE.BoxGeometry(.32,.065,.48),darkSteel);plate.position.set(0,.18,-.04);root.add(plate);
+ const supports=[];
+ for(const x of [-.19,.19]){
+  const support=new THREE.Group();support.position.set(x,.015,-.48);root.add(support);
+  const outer=new THREE.Mesh(new THREE.BoxGeometry(.055,.075,.96),darkSteel);outer.position.z=-.12;support.add(outer);
+  const piston=new THREE.Mesh(new THREE.CylinderGeometry(.026,.026,.62,8),blueSteel);piston.rotation.x=Math.PI/2;piston.position.set(0,.065,-.12);support.add(piston);
+  const joint=new THREE.Mesh(new THREE.SphereGeometry(.065,8,8),darkSteel);joint.position.set(0,.02,-.62);support.add(joint);
+  supports.push(support);
+ }
+ const blade=new THREE.Group();root.add(blade);
+ // Opposing twisted triangular blade sections with an unchanged central grip.
+ blade.add(makeHelixSection(-1),makeHelixSection(1));
+ const handle=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.34,8),gunmetal);handle.rotation.x=Math.PI/2;blade.add(handle);
+ for(let i=0;i<4;i++){const gripRing=new THREE.Mesh(new THREE.TorusGeometry(.069,.012,5,12),blueSteel);gripRing.rotation.x=Math.PI/2;gripRing.position.z=-.12+i*.08;blade.add(gripRing);}
+ const petals=[];
+ for(let k=0;k<3;k++){const petal=new THREE.Mesh(new THREE.ConeGeometry(.065,.29,3),darkSteel);petal.rotation.x=-Math.PI/2;petal.position.set(Math.cos(k*Math.PI*2/3)*.055,Math.sin(k*Math.PI*2/3)*.055,-.84);blade.add(petal);petals.push(petal);}
+ const anchorCore=new THREE.Mesh(new THREE.ConeGeometry(.027,.18,3),blueSteel);anchorCore.rotation.x=-Math.PI/2;anchorCore.position.set(0,0,-.96);blade.add(anchorCore);
+ // Physical electric-blue details are painted metal, not emissive glow.
+ const sideMark=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,.34),blueSteel);sideMark.position.set(side*.13,.11,-.18);root.add(sideMark);
+ return {root,blade,supports,petals,side};
+}
+const leftArm=createMantisArm(-1),rightArm=createMantisArm(1);
+const arms=[leftArm,rightArm],tetherArm=rightArm;
 let rope=null;const ropeMat=new THREE.LineBasicMaterial({color:0x29dfff});
-let bladeDetached=false,bladeLunge=0,petalOpen=0;
+let bladeDetached=false,cableDetached=false,bladeLunge=0,petalOpen=0;
 function say(s){$('toast').textContent=s;toastTime=2;}
 function askLock(){try{const p=renderer.domElement.requestPointerLock?.();if(p?.catch)p.catch(()=>say('MOUSE LOCK BLOCKED — HOLD RIGHT CLICK AND DRAG'));}catch(e){say('HOLD RIGHT CLICK AND DRAG TO LOOK');}}
 $('start').addEventListener('click',()=>{started=true;$('screen').style.display='none';$('hud').style.display='block';askLock();say('SURVIVE THE NIGHT');});
@@ -115,13 +131,13 @@ renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
  document.addEventListener('pointercancel',()=>{drag=false;});
  document.addEventListener('pointermove',e=>{if(!started)return;if(locked){turn(e.movementX,e.movementY);}else if(drag){turn(e.clientX-lastX,e.clientY-lastY);lastX=e.clientX;lastY=e.clientY;}});
 function turn(dx,dy){player.yaw-=dx*.0022;player.pitch-=dy*.0022;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch));camera.rotation.set(player.pitch,player.yaw,0);}
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyQ'&&started)toggleTether();if(!e.repeat&&e.code==='KeyE'&&started)scavenge();if(!e.repeat&&e.code==='KeyT'&&started){bladeDetached=!bladeDetached;say(bladeDetached?'TETHER CABLE DETACHED':'TETHER CABLE RECONNECTED');}});
+document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyQ'&&started)toggleTether();if(!e.repeat&&e.code==='KeyE'&&started)scavenge();if(!e.repeat&&e.code==='KeyT'&&started){cableDetached=!cableDetached;if(cableDetached&&grapple){grapple=null;if(rope){scene.remove(rope);rope=null;}}say(cableDetached?'TETHER DISCONNECTED FROM BLADE':'TETHER RECONNECTED TO BLADE');}if(!e.repeat&&e.code==='KeyV'&&started){bladeDetached=!bladeDetached;say(bladeDetached?'BLADE ASSEMBLIES DETACHED — HANDHELD MODE':'BLADE ASSEMBLIES DOCKED TO SUPPORT ARMS');}});
  document.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;drag=false;});
 function floorHeight(x,z){const sx=x>=-5.25&&x<=-2.55&&z>=shopZ-4.9&&z<=shopZ+4.9;if(sx)return Math.max(0,Math.min(3.1,((shopZ+4.9)-z)/9.8*3.1));if(x>=-2.2&&x<=5.55&&z>=shopZ-6.0&&z<=shopZ+2.0)return 3.1;return 0;}
 function blocked(x,z){const feet=player.pos.y-1.7,head=player.pos.y+.12;for(const s of solids){if(Math.abs(x-s.x)<s.w/2+.38&&Math.abs(z-s.z)<s.d/2+.38&&feet<s.yMax-.02&&head>s.yMin+.02)return true;}return false;}
 function move(dx,dz){let x=player.pos.x+dx,z=player.pos.z;if(!blocked(x,z))player.pos.x=x;x=player.pos.x;z=player.pos.z+dz;if(!blocked(x,z))player.pos.z=z;}
 function strike(){if(attack>0)return;attack=.52;bladeLunge=1;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));let killed=0;for(const z of zombies){if(!z.alive)continue;const d=z.mesh.position.clone().sub(player.pos);const dist=d.length();d.y=0;if(dist<3.3&&f.dot(d.normalize())>.2){z.hp-=2;z.mesh.position.addScaledVector(f,1);if(z.hp<=0){z.alive=false;scene.remove(z.mesh);player.scrap++;killed++;}}}say(killed?'INFECTED DOWN // +1 SCRAP':'BLADE SWING');}
-function toggleTether(){if(bladeDetached){say('CABLE DETACHED // PRESS T TO RECONNECT');return;}if(grapple){grapple=null;if(rope){scene.remove(rope);rope=null;}say('TETHER RELEASED');return;}const dir=new THREE.Vector3(-Math.sin(player.yaw),Math.sin(player.pitch),-Math.cos(player.yaw)).normalize();const ray=new THREE.Raycaster(player.pos,dir,0,45);let target=null,dist=45;for(const b of buildings){const a=new THREE.Box3(new THREE.Vector3(b.x-b.w/2,0,b.z-b.d/2),new THREE.Vector3(b.x+b.w/2,b.h,b.z+b.d/2));const hit=ray.ray.intersectBox(a,new THREE.Vector3());if(hit){const d=hit.distanceTo(player.pos);if(d>3&&d<dist){dist=d;target=hit;}}}if(target){grapple={point:target,length:Math.min(dist,36.6)};say('TETHER ANCHORED // Q TO RELEASE');}else say('NO ANCHOR IN RANGE');}
+function toggleTether(){if(cableDetached){say('TETHER DISCONNECTED // PRESS T TO RECONNECT');return;}if(grapple){grapple=null;if(rope){scene.remove(rope);rope=null;}say('TETHER RELEASED');return;}const dir=new THREE.Vector3(-Math.sin(player.yaw),Math.sin(player.pitch),-Math.cos(player.yaw)).normalize();const ray=new THREE.Raycaster(player.pos,dir,0,45);let target=null,dist=45;for(const b of buildings){const a=new THREE.Box3(new THREE.Vector3(b.x-b.w/2,0,b.z-b.d/2),new THREE.Vector3(b.x+b.w/2,b.h,b.z+b.d/2));const hit=ray.ray.intersectBox(a,new THREE.Vector3());if(hit){const d=hit.distanceTo(player.pos);if(d>3&&d<dist){dist=d;target=hit;}}}if(target){grapple={point:target,length:Math.min(dist,36.6)};say('TETHER ANCHORED // Q TO RELEASE');}else say('NO ANCHOR IN RANGE');}
 function scavenge(){let best=null,dist=2.8;for(const c of caches){if(c.used)continue;const d=c.mesh.position.distanceTo(player.pos);if(d<dist){dist=d;best=c;}}if(!best){say('NO CACHE IN REACH');return;}best.used=true;scene.remove(best.mesh);if(Math.random()<.7)player.scrap+=2;else player.cells++;say('CACHE LOOTED');}
 function makeZombie(x,z){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.62,1,.38),mats.zombie);body.position.y=1;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.BoxGeometry(.43,.42,.4),mats.zombie);head.position.y=1.73;g.add(head);const eyes=new THREE.Mesh(new THREE.BoxGeometry(.23,.06,.04),mats.pink);eyes.position.set(0,1.76,-.22);g.add(eyes);g.position.set(x,0,z);scene.add(g);zombies.push({mesh:g,hp:3,alive:true,cool:0,phase:Math.random()*6});}
 for(let i=0;i<20;i++){let x=(Math.random()-.5)*115,z=(Math.random()-.5)*115;if(Math.abs(x)<18&&Math.abs(z)<18)x+=30;makeZombie(x,z);}
@@ -131,13 +147,20 @@ function updateZombies(dt){let count=0;for(const z of zombies){if(!z.alive)conti
 function update(dt){if(!started||player.dead)return;elapsed+=dt;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const wish=new THREE.Vector3();if(keys.KeyW)wish.add(f);if(keys.KeyS)wish.sub(f);if(keys.KeyD)wish.add(r);if(keys.KeyA)wish.sub(r);if(wish.lengthSq())wish.normalize();const sprint=(keys.ShiftLeft||keys.ShiftRight)&&player.st>0&&wish.lengthSq()>0;const speed=sprint?8:5;player.st=sprint?Math.max(0,player.st-25*dt):Math.min(100,player.st+15*dt);player.vel.x+=(wish.x*speed-player.vel.x)*Math.min(1,dt*12);player.vel.z+=(wish.z*speed-player.vel.z)*Math.min(1,dt*12);move(player.vel.x*dt,player.vel.z*dt);
 if(keys.Space&&player.onGround){player.vel.y=6.2;player.onGround=false;}player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;const floorY=1.7+floorHeight(player.pos.x,player.pos.z);if(player.pos.y<floorY){player.pos.y=floorY;player.vel.y=0;player.onGround=true;}
 if(grapple){const d=grapple.point.clone().sub(player.pos),length=d.length();if(length>grapple.length){const n=d.normalize();player.pos.addScaledVector(n,length-grapple.length);const radial=player.vel.dot(n);if(radial<0)player.vel.addScaledVector(n,-radial);}if(keys.KeyW)player.vel.addScaledVector(f,14*dt);}
-camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope)scene.remove(rope);if(grapple){const cableStart=weapon.localToWorld(new THREE.Vector3(0,0,-1.42));rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([cableStart,grapple.point]),ropeMat);scene.add(rope);}
+camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope)scene.remove(rope);if(grapple){const cableStart=tetherArm.blade.localToWorld(new THREE.Vector3(0,0,-.96));rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([cableStart,grapple.point]),ropeMat);scene.add(rope);}
 attack=Math.max(0,attack-dt);bladeLunge=Math.max(0,bladeLunge-dt*2.7);const thrust=attack>0?Math.sin((.52-attack)/.52*Math.PI):0;
-bladeAssembly.position.z=-.05-thrust*.62;railL.position.z=-thrust*.28;railR.position.z=-thrust*.28;
 petalOpen=THREE.MathUtils.damp(petalOpen,grapple?1:0,10,dt);
-for(let i=0;i<3;i++){const a=i*Math.PI*2/3;petals[i].position.x=Math.cos(a)*(.075+petalOpen*.11);petals[i].position.y=Math.sin(a)*(.075+petalOpen*.11);petals[i].rotation.z=petalOpen*.42;}
-weapon.rotation.z=Math.sin(elapsed*8)*.015*(wish.lengthSq()?1:0);updateZombies(dt);
-$('hp').style.width=Math.max(0,player.hp)+'%';$('hpnum').textContent=Math.max(0,Math.ceil(player.hp));$('st').style.width=player.st+'%';$('stnum').textContent=Math.ceil(player.st);$('scrap').textContent=player.scrap;$('cells').textContent=player.cells;$('weaponState').textContent=grapple?'TETHER CONNECTED':'BLADE READY';$('clock').textContent=new Date(elapsed*1000).toISOString().slice(14,19)+' // NIGHT';if(toastTime>0){toastTime-=dt;if(toastTime<=0)$('toast').textContent='';}if(player.hp<=0){player.dead=true;$('dead').style.display='grid';document.exitPointerLock?.();}}
+for(const arm of arms){
+ const lead=arm===leftArm?.045:0;
+ const localThrust=attack>0?Math.sin(Math.max(0,Math.min(1,(.52-attack-lead)/.52))*Math.PI):0;
+ arm.blade.position.z=-localThrust*.48;
+ arm.blade.position.y=bladeDetached?-.16:0;
+ for(const support of arm.supports){support.position.z=-.48-localThrust*.2+(bladeDetached?-.08:0);}
+ for(let i=0;i<3;i++){const a=i*Math.PI*2/3,open=arm===tetherArm&&grapple?petalOpen:0;arm.petals[i].position.x=Math.cos(a)*(.055+open*.105);arm.petals[i].position.y=Math.sin(a)*(.055+open*.105);arm.petals[i].rotation.z=open*.48;}
+ arm.root.rotation.z=arm.side*(.025+Math.sin(elapsed*7+(arm.side<0?0:1))*.008*(wish.lengthSq()?1:0));
+}
+updateZombies(dt);
+$('hp').style.width=Math.max(0,player.hp)+'%';$('hpnum').textContent=Math.max(0,Math.ceil(player.hp));$('st').style.width=player.st+'%';$('stnum').textContent=Math.ceil(player.st);$('scrap').textContent=player.scrap;$('cells').textContent=player.cells;$('weaponState').textContent=bladeDetached?'HANDHELD CONFIG':(grapple?'3-PETAL ANCHOR':'DUAL BLADES READY');$('clock').textContent=new Date(elapsed*1000).toISOString().slice(14,19)+' // NIGHT';if(toastTime>0){toastTime-=dt;if(toastTime<=0)$('toast').textContent='';}if(player.hp<=0){player.dead=true;$('dead').style.display='grid';document.exitPointerLock?.();}}
 function loop(now){const dt=Math.min((now-last)/1000,.04);last=now;update(dt);renderer.render(scene,camera);requestAnimationFrame(loop);}requestAnimationFrame(loop);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
 </script></body></html>
