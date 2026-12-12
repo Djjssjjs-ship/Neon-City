@@ -38,14 +38,14 @@ const blade=new THREE.Mesh(new THREE.ConeGeometry(.105,.9,3),mats.blade);blade.r
 const bladeGlow=new THREE.Mesh(new THREE.BoxGeometry(.025,.025,.62),mats.cyan);bladeGlow.position.set(.11,.02,-.53);weapon.add(bladeGlow);
 const ropeMat=new THREE.LineBasicMaterial({color:0x29dfff});let rope=null;
 function notify(s){$('toast').textContent=s;toastTimer=2.2}
-function lock(){renderer.domElement.requestPointerLock?.()}
+function lock(){try{const p=renderer.domElement.requestPointerLock?.();if(p&&p.catch)p.catch(()=>notify('CLICK THE GAME VIEW TO ENABLE MOUSE LOOK'));}catch(e){notify('CLICK THE GAME VIEW TO ENABLE MOUSE LOOK');}}
 $('start').onclick=()=>{started=true;$('boot').style.display='none';$('hud').style.display='block';lock();notify('SURVIVE THE NIGHT');};
 $('restart').onclick=()=>location.reload();
-document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(started&&!player.dead&&!locked)notify('PAUSED — CLICK TO RESUME');});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(started&&!player.dead&&!locked)notify('PAUSED — CLICK THE GAME VIEW TO RESUME');});document.addEventListener('pointerlockerror',()=>notify('MOUSE LOCK BLOCKED — CLICK THE GAME VIEW'));
 renderer.domElement.addEventListener('click',()=>{if(started&&!player.dead&&!locked)lock();});
-document.addEventListener('mousemove',e=>{if(!locked)return;player.yaw-=e.movementX*.0022;player.pitch-=e.movementY*.0022;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch));camera.rotation.set(player.pitch,player.yaw,0);});
-document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(e.code==='KeyQ'&&started&&!player.dead)toggleGrapple();if(e.code==='KeyE'&&started&&!player.dead)scavenge();if(e.code==='KeyR'&&player.dead)location.reload();});
-document.addEventListener('keyup',e=>keys[e.code]=false);
+window.addEventListener('mousemove',e=>{if(!locked)return;player.yaw-=e.movementX*.0022;player.pitch-=e.movementY*.0022;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch));camera.rotation.set(player.pitch,player.yaw,0);});
+window.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();if(e.code==='KeyQ'&&started&&!player.dead)toggleGrapple();if(e.code==='KeyE'&&started&&!player.dead)scavenge();if(e.code==='KeyR'&&player.dead)location.reload();});
+window.addEventListener('keyup',e=>keys[e.code]=false);window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;});
 document.addEventListener('mousedown',e=>{if(e.button===0&&locked&&started&&!player.dead)strike();});
 function collides(x,z){for(const s of solids){if(Math.abs(x-s.x)<s.w/2+.38&&Math.abs(z-s.z)<s.d/2+.38)return true;}return false;}
 function moveAxis(dx,dz){let nx=player.pos.x+dx,nz=player.pos.z;if(!collides(nx,nz))player.pos.x=nx;nz=player.pos.z+dz;nx=player.pos.x;if(!collides(nx,nz))player.pos.z=nz;}
