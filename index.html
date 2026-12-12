@@ -73,6 +73,39 @@ for(const p of [[-9,-13],[9,-39],[-9,39],[9,75],[-9,-75]])dumpster(p[0],p[1]);
 const bagMat=new THREE.MeshStandardMaterial({color:0x171d27,roughness:.95});for(let i=0;i<22;i++){const x=(Math.random()-.5)*24,z=(Math.random()-.5)*190;if(Math.abs(x)<7&&Math.abs(z)<12)continue;const bag=new THREE.Mesh(new THREE.SphereGeometry(.42,8,7),bagMat);bag.scale.set(1,.78,.9);bag.position.set(x,.35,z);bag.castShadow=true;scene.add(bag);}
 for(let z=-90;z<100;z+=22){const hydrant=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.8,8),new THREE.MeshStandardMaterial({color:0x9e4c42,metalness:.25,roughness:.7}));hydrant.position.set(z%44===0?-9.1:9.1,.52,z);scene.add(hydrant);}
 const player={pos:new THREE.Vector3(0,1.7,4),vel:new THREE.Vector3(),yaw:0,pitch:0,hp:100,st:100,scrap:0,cells:0,onGround:true,dead:false};camera.position.copy(player.pos);
+
+// Rapier character collision, adapted from the official Rapier JS character-controller guide.
+// The existing custom vertical movement remains in place for the shop stairs and loft.
+let RAPIER=null,physicsWorld=null,characterController=null,playerCollider=null;
+async function initCharacterPhysics(){
+ try{
+  const mod=await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.17.3/+esm');
+  RAPIER=mod.default||mod;
+  await RAPIER.init();
+  physicsWorld=new RAPIER.World({x:0,y:0,z:0});
+  characterController=physicsWorld.createCharacterController(.015);
+  characterController.setSlideEnabled(true);
+  characterController.setApplyImpulsesToDynamicBodies(false);
+  for(const b of solids){
+   const h=(b.yMax-b.yMin)/2;
+   if(h<=0)continue;
+   const desc=RAPIER.ColliderDesc.cuboid(b.w/2,h,b.d/2).setTranslation(b.x,(b.yMin+b.yMax)/2,b.z);
+   physicsWorld.createCollider(desc);
+  }
+  const ground=RAPIER.ColliderDesc.cuboid(120,.04,120).setTranslation(0,-.04,0);
+  physicsWorld.createCollider(ground);
+  playerCollider=physicsWorld.createCollider(
+   RAPIER.ColliderDesc.capsule(.48,.32).setTranslation(player.pos.x,player.pos.y-.85,player.pos.z)
+  );
+  say('RAPIER COLLISION ONLINE');
+ }catch(err){
+  console.warn('Rapier physics unavailable; using fallback collision.',err);
+  RAPIER=null;physicsWorld=null;characterController=null;playerCollider=null;
+  say('PHYSICS FALLBACK ACTIVE');
+ }
+}
+const physicsReady=initCharacterPhysics();
+
 const keys=Object.create(null);let started=false,locked=false,drag=false,lastX=0,lastY=0,elapsed=0,last=performance.now(),attack=0,grapple=null,toastTime=0;
 // MANTIS-LINK MK.II: true mirrored dual-forearm assemblies.
 // Each sleeve carries two exposed robotic support arms and a double-ended blade.
@@ -121,7 +154,7 @@ let rope=null;const ropeMat=new THREE.LineBasicMaterial({color:0x29dfff});
 let bladeDetached=false,cableDetached=false,bladeLunge=0,petalOpen=0;
 function say(s){$('toast').textContent=s;toastTime=2;}
 function askLock(){try{const p=renderer.domElement.requestPointerLock?.();if(p?.catch)p.catch(()=>say('MOUSE LOCK BLOCKED — HOLD RIGHT CLICK AND DRAG'));}catch(e){say('HOLD RIGHT CLICK AND DRAG TO LOOK');}}
-$('start').addEventListener('click',()=>{started=true;$('screen').style.display='none';$('hud').style.display='block';askLock();say('SURVIVE THE NIGHT');});
+$('start').addEventListener('click',async()=>{await physicsReady;started=true;$('screen').style.display='none';$('hud').style.display='block';askLock();say('SURVIVE THE NIGHT');});
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement;if(started&&!locked)say('MOUSE FREE — CLICK GAME OR RIGHT-DRAG TO LOOK');});
 document.addEventListener('pointerlockerror',()=>say('MOUSE LOCK BLOCKED — RIGHT-DRAG TO LOOK'));
 renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
@@ -135,7 +168,18 @@ document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp',
  document.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;drag=false;});
 function floorHeight(x,z){const sx=x>=-5.25&&x<=-2.55&&z>=shopZ-4.9&&z<=shopZ+4.9;if(sx)return Math.max(0,Math.min(3.1,((shopZ+4.9)-z)/9.8*3.1));if(x>=-2.2&&x<=5.55&&z>=shopZ-6.0&&z<=shopZ+2.0)return 3.1;return 0;}
 function blocked(x,z){const feet=player.pos.y-1.7,head=player.pos.y+.12;for(const s of solids){if(Math.abs(x-s.x)<s.w/2+.38&&Math.abs(z-s.z)<s.d/2+.38&&feet<s.yMax-.02&&head>s.yMin+.02)return true;}return false;}
-function move(dx,dz){let x=player.pos.x+dx,z=player.pos.z;if(!blocked(x,z))player.pos.x=x;x=player.pos.x;z=player.pos.z+dz;if(!blocked(x,z))player.pos.z=z;}
+function move(dx,dz){
+ if(characterController&&playerCollider){
+  const current=playerCollider.translation();
+  playerCollider.setTranslation({x:player.pos.x,y:player.pos.y-.85,z:player.pos.z},true);
+  characterController.computeColliderMovement(playerCollider,{x:dx,y:0,z:dz});
+  const corrected=characterController.computedMovement();
+  player.pos.x+=corrected.x;player.pos.z+=corrected.z;
+  playerCollider.setTranslation({x:player.pos.x,y:player.pos.y-.85,z:player.pos.z},true);
+  return;
+ }
+ let x=player.pos.x+dx,z=player.pos.z;if(!blocked(x,z))player.pos.x=x;x=player.pos.x;z=player.pos.z+dz;if(!blocked(x,z))player.pos.z=z;
+}
 function strike(){if(attack>0)return;attack=.52;bladeLunge=1;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));let killed=0;for(const z of zombies){if(!z.alive)continue;const d=z.mesh.position.clone().sub(player.pos);const dist=d.length();d.y=0;if(dist<3.3&&f.dot(d.normalize())>.2){z.hp-=2;z.mesh.position.addScaledVector(f,1);if(z.hp<=0){z.alive=false;scene.remove(z.mesh);player.scrap++;killed++;}}}say(killed?'INFECTED DOWN // +1 SCRAP':'BLADE SWING');}
 function toggleTether(){if(cableDetached){say('TETHER DISCONNECTED // PRESS T TO RECONNECT');return;}if(grapple){grapple=null;if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}say('GRAPPLE RELEASED // MOMENTUM KEPT');return;}const dir=new THREE.Vector3(-Math.sin(player.yaw),Math.sin(player.pitch),-Math.cos(player.yaw)).normalize();const ray=new THREE.Raycaster(player.pos,dir,0,36.6);let target=null,dist=36.6;for(const b of buildings){const a=new THREE.Box3(new THREE.Vector3(b.x-b.w/2,0,b.z-b.d/2),new THREE.Vector3(b.x+b.w/2,b.h,b.z+b.d/2));const hit=ray.ray.intersectBox(a,new THREE.Vector3());if(hit){const d=hit.distanceTo(player.pos);if(d>3&&d<dist){dist=d;target=hit;}}}if(target){const length=Math.min(dist,36.6);grapple={point:target.clone(),length,restLength:length};const toward=target.clone().sub(player.pos).normalize();const tangent=new THREE.Vector3().crossVectors(toward,new THREE.Vector3(0,1,0)).normalize();if(tangent.lengthSq()>.01)player.vel.addScaledVector(tangent,2.5);say('GRAPPLE LOCKED // SWING • R REEL • F PAY OUT');}else say('NO ANCHOR IN RANGE');}
 function scavenge(){let best=null,dist=2.8;for(const c of caches){if(c.used)continue;const d=c.mesh.position.distanceTo(player.pos);if(d<dist){dist=d;best=c;}}if(!best){say('NO CACHE IN REACH');return;}best.used=true;scene.remove(best.mesh);if(Math.random()<.7)player.scrap+=2;else player.cells++;say('CACHE LOOTED');}
@@ -146,6 +190,7 @@ makeZombie(2.9,shopZ-1.2);
 function updateZombies(dt){let count=0;for(const z of zombies){if(!z.alive)continue;count++;const p=z.mesh.position,dx=player.pos.x-p.x,dz=player.pos.z-p.z,dist=Math.hypot(dx,dz);z.phase+=dt*7;z.mesh.rotation.z=Math.sin(z.phase)*.035;if(dist<34&&dist>.001){const speed=dist<1.45?0:2.15;const nx=p.x+dx/dist*speed*dt,nz=p.z+dz/dist*speed*dt;if(!blocked(nx,p.z))p.x=nx;if(!blocked(p.x,nz))p.z=nz;z.mesh.rotation.y=Math.atan2(-dx,-dz);}if(dist<1.55){z.cool-=dt;if(z.cool<=0){player.hp-=7;z.cool=1.1;say('YOU ARE TAKING DAMAGE');}}}$('hostiles').textContent='HOSTILES: '+count;}
 function update(dt){if(!started||player.dead)return;elapsed+=dt;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const wish=new THREE.Vector3();if(keys.KeyW)wish.add(f);if(keys.KeyS)wish.sub(f);if(keys.KeyD)wish.add(r);if(keys.KeyA)wish.sub(r);if(wish.lengthSq())wish.normalize();const sprint=(keys.ShiftLeft||keys.ShiftRight)&&player.st>0&&wish.lengthSq()>0;const speed=grapple?2:(sprint?8:5);player.st=sprint?Math.max(0,player.st-25*dt):Math.min(100,player.st+15*dt);player.vel.x+=(wish.x*speed-player.vel.x)*Math.min(1,dt*12);player.vel.z+=(wish.z*speed-player.vel.z)*Math.min(1,dt*12);move(player.vel.x*dt,player.vel.z*dt);
 if(keys.Space&&player.onGround){player.vel.y=6.2;player.onGround=false;}player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;const floorY=1.7+floorHeight(player.pos.x,player.pos.z);if(player.pos.y<floorY){player.pos.y=floorY;player.vel.y=0;player.onGround=true;}
+if(playerCollider)playerCollider.setTranslation({x:player.pos.x,y:player.pos.y-.85,z:player.pos.z},true);
 if(grapple){grapple.length=Math.max(4,grapple.length-(keys.KeyF?0:keys.KeyR?12:1.8)*dt);if(keys.KeyF)grapple.length=Math.min(36.6,grapple.length+8*dt);const toPlayer=player.pos.clone().sub(grapple.point),distance=toPlayer.length();if(distance>.001){const radial=toPlayer.multiplyScalar(1/distance);player.vel.addScaledVector(radial,-7.5*dt);if(distance>grapple.length){player.pos.copy(grapple.point).addScaledVector(radial,grapple.length);const outward=player.vel.dot(radial);if(outward>0)player.vel.addScaledVector(radial,-outward);}const viewForward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),viewRight=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),steer=new THREE.Vector3();if(keys.KeyW)steer.add(viewForward);if(keys.KeyS)steer.sub(viewForward);if(keys.KeyD)steer.add(viewRight);if(keys.KeyA)steer.sub(viewRight);steer.add(new THREE.Vector3(0,-1,0));steer.addScaledVector(radial,-steer.dot(radial));if(steer.lengthSq()>.001)player.vel.addScaledVector(steer.normalize(),9*dt);}}
 camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}if(grapple){const cableStart=tetherArm.blade.localToWorld(new THREE.Vector3(0,0,-.96));rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([cableStart,grapple.point]),ropeMat);scene.add(rope);}
 attack=Math.max(0,attack-dt);bladeLunge=Math.max(0,bladeLunge-dt*2.7);const thrust=attack>0?Math.sin((.52-attack)/.52*Math.PI):0;
