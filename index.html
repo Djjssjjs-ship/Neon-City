@@ -35,7 +35,7 @@ for(let z=-100;z<=100;z+=28){for(const side of [-1,1]){const x=side*11.7;const p
 // Roadside grime, cracks and wet neon puddles remain visible between props.
 for(let i=0;i<45;i++){const p=new THREE.Mesh(new THREE.CircleGeometry(1+Math.random()*2,16),new THREE.MeshBasicMaterial({color:i%2?0x073d51:0x4a1235,transparent:true,opacity:.22}));p.rotation.x=-Math.PI/2;p.position.set((Math.random()-.5)*180,.012,(Math.random()-.5)*180);p.scale.y=.4;scene.add(p);}
 const solids=[],buildings=[],caches=[],zombies=[];
-function addBox(x,y,z,w,h,d,mat,solid=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);if(solid)solids.push({x,z,w,d});return m;}
+function addBox(x,y,z,w,h,d,mat,solid=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);if(solid)solids.push({x,z,w,d,yMin:y-h/2,yMax:y+h/2});return m;}
 function building(x,z,w,d,h){addBox(x,h/2,z,w,h,d,wallMat,true);buildings.push({x,z,w,d,h});for(let yy=3;yy<h-1;yy+=3)for(let xx=x-w/2+1.6;xx<x+w/2-1;xx+=3){addBox(xx,yy,z-d/2-.04,.9,1.1,.07,Math.random()>.5?mats.cyan:mats.pink,false);}const sign=addBox(x,h*.58,z-d/2-.1,Math.min(w-2,8),.35,.12,Math.random()>.5?mats.cyan:mats.pink,false);}
 // Keep a clear central avenue and spawn area.
 for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){if(Math.abs(i)<2&&Math.abs(j)<2)continue;const x=i*22,z=j*22;building(x,z,12+Math.random()*5,12+Math.random()*5,12+Math.random()*22);}
@@ -48,6 +48,23 @@ addBox(0,shopH/2,shopZ-5,12,shopH,.3,wallMat,true);
 addBox(-3.65,shopH/2,shopZ+5,4.7,shopH,.3,wallMat,true);addBox(3.65,shopH/2,shopZ+5,4.7,shopH,.3,wallMat,true);
 addBox(-1.28,1.35,shopZ+5,.22,2.7,.35,mats.metal,true);addBox(1.28,1.35,shopZ+5,.22,2.7,.35,mats.metal,true);addBox(0,2.85,shopZ+5,2.8,.3,.35,mats.metal,true);
 addBox(0,4.35,shopZ+5.25,8,.65,.22,mats.pink,false);addBox(0,2.7,shopZ-3.2,7,.9,1.1,new THREE.MeshStandardMaterial({color:0x414b50,roughness:.8}),true);
+// Multi-room interior: partitioned stockroom, side office and an upper mezzanine.
+const insideWall=new THREE.MeshStandardMaterial({color:0x39434b,map:concrete,roughness:.92});
+addBox(-3.9,2.5,shopZ-1.1,3.8,5,.22,insideWall,true);addBox(2.2,2.5,shopZ-1.1,7.2,5,.22,insideWall,true);
+addBox(4.45,2.5,shopZ+1.5,.22,5,3.2,insideWall,true);
+// Stair ramp and visible individual steps; walking raises the player smoothly.
+const stairRamp=new THREE.Mesh(new THREE.BoxGeometry(2.65,.22,8.1),new THREE.MeshStandardMaterial({color:0x505c65,metalness:.45,roughness:.7}));stairRamp.position.set(-3.9,1.55,shopZ-0.8);stairRamp.rotation.x=-Math.atan2(3.1,8);stairRamp.castShadow=true;scene.add(stairRamp);
+for(let i=0;i<10;i++){const step=addBox(-3.9,.18+i*.31,shopZ+3.0-i*.78,2.5,.36,.78,new THREE.MeshStandardMaterial({color:i%2?0x58636b:0x3e4a53,metalness:.35,roughness:.7}),false);}
+// Upper floor and small upstairs office/loft.
+addBox(1.65,3.05,shopZ-1.9,7.7,.3,8.0,new THREE.MeshStandardMaterial({color:0x303c46,map:concrete}),false);
+addBox(1.8,5.25,shopZ-5.7,7.4,.3,.22,insideWall,true);addBox(5.35,4.1,shopZ-2.4,.22,2.3,6.4,insideWall,true);
+addBox(-.1,4.1,shopZ-5.7,3.8,2.3,.22,insideWall,true);addBox(3.1,4.1,shopZ+1.9,4.2,2.3,.22,insideWall,true);
+// Interior lights, desk, lockers and readable loot containers.
+for(const p of [[-3.7,3.7,-22],[2.8,3.7,-24]]){const light=new THREE.PointLight(0x38cce8,1.1,9,2);light.position.set(p[0],p[1],p[2]);scene.add(light);const fixture=new THREE.Mesh(new THREE.BoxGeometry(1.3,.08,.25),mats.cyan);fixture.position.set(p[0],4.75,p[2]);scene.add(fixture);}
+addBox(3.8,.65,shopZ-3.4,1.8,1.3,.8,new THREE.MeshStandardMaterial({color:0x252e38,metalness:.55,roughness:.45}),true);
+addBox(3.8,3.65,shopZ-3.4,1.7,1.1,.65,new THREE.MeshStandardMaterial({color:0x252e38,metalness:.55,roughness:.45}),true);
+const lootMat=new THREE.MeshStandardMaterial({color:0x9b7544,metalness:.25,roughness:.65});
+for(const p of [[-1.6,.55,-23.8],[3.5,3.55,-19.8]]){const loot=addBox(p[0],p[1],p[2],.85,.75,.75,lootMat,true);caches.push({mesh:loot,used:false});}
 for(let x=-4;x<=4;x+=2){addBox(x,1.5,shopZ-4.55,1.15,2.6,.55,new THREE.MeshStandardMaterial({color:0x53616a,roughness:.8}),true);}
 for(const side of [-1,1]){const window=new THREE.Mesh(new THREE.PlaneGeometry(2.4,1.7),new THREE.MeshBasicMaterial({color:side<0?0x27bcd2:0xe56c91,transparent:true,opacity:.22,side:THREE.DoubleSide}));window.position.set(side*5.69,2.8,shopZ);window.rotation.y=side*Math.PI/2;scene.add(window);}
 // Dumpsters, bins and scattered refuse along the sidewalks.
@@ -73,16 +90,19 @@ renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 function turn(dx,dy){player.yaw-=dx*.0022;player.pitch-=dy*.0022;player.pitch=Math.max(-1.35,Math.min(1.35,player.pitch));camera.rotation.set(player.pitch,player.yaw,0);}
 document.addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','KeyW','KeyA','KeyS','KeyD'].includes(e.code))e.preventDefault();if(!e.repeat&&e.code==='KeyQ'&&started)toggleTether();if(!e.repeat&&e.code==='KeyE'&&started)scavenge();});
  document.addEventListener('keyup',e=>{keys[e.code]=false;});window.addEventListener('blur',()=>{for(const k in keys)keys[k]=false;drag=false;});
-function blocked(x,z){for(const s of solids){if(Math.abs(x-s.x)<s.w/2+.38&&Math.abs(z-s.z)<s.d/2+.38)return true;}return false;}
+function floorHeight(x,z){const sx=x>=-5.25&&x<=-2.55&&z>=shopZ-4.9&&z<=shopZ+4.9;if(sx)return Math.max(0,Math.min(3.1,((shopZ+4.9)-z)/9.8*3.1));if(x>=-2.2&&x<=5.55&&z>=shopZ-6.0&&z<=shopZ+2.0)return 3.1;return 0;}
+function blocked(x,z){const feet=player.pos.y-1.7,head=player.pos.y+.12;for(const s of solids){if(Math.abs(x-s.x)<s.w/2+.38&&Math.abs(z-s.z)<s.d/2+.38&&feet<s.yMax-.02&&head>s.yMin+.02)return true;}return false;}
 function move(dx,dz){let x=player.pos.x+dx,z=player.pos.z;if(!blocked(x,z))player.pos.x=x;x=player.pos.x;z=player.pos.z+dz;if(!blocked(x,z))player.pos.z=z;}
 function strike(){if(attack>0)return;attack=.42;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));let killed=0;for(const z of zombies){if(!z.alive)continue;const d=z.mesh.position.clone().sub(player.pos);const dist=d.length();d.y=0;if(dist<3.3&&f.dot(d.normalize())>.2){z.hp-=2;z.mesh.position.addScaledVector(f,1);if(z.hp<=0){z.alive=false;scene.remove(z.mesh);player.scrap++;killed++;}}}say(killed?'INFECTED DOWN // +1 SCRAP':'BLADE SWING');}
 function toggleTether(){if(grapple){grapple=null;if(rope){scene.remove(rope);rope=null;}say('TETHER RELEASED');return;}const dir=new THREE.Vector3(-Math.sin(player.yaw),Math.sin(player.pitch),-Math.cos(player.yaw)).normalize();const ray=new THREE.Raycaster(player.pos,dir,0,26);let target=null,dist=26;for(const b of buildings){const a=new THREE.Box3(new THREE.Vector3(b.x-b.w/2,0,b.z-b.d/2),new THREE.Vector3(b.x+b.w/2,b.h,b.z+b.d/2));const hit=ray.ray.intersectBox(a,new THREE.Vector3());if(hit){const d=hit.distanceTo(player.pos);if(d>3&&d<dist){dist=d;target=hit;}}}if(target){grapple={point:target,length:Math.min(dist,18)};say('TETHER ANCHORED // Q TO RELEASE');}else say('NO ANCHOR IN RANGE');}
 function scavenge(){let best=null,dist=2.8;for(const c of caches){if(c.used)continue;const d=c.mesh.position.distanceTo(player.pos);if(d<dist){dist=d;best=c;}}if(!best){say('NO CACHE IN REACH');return;}best.used=true;scene.remove(best.mesh);if(Math.random()<.7)player.scrap+=2;else player.cells++;say('CACHE LOOTED');}
 function makeZombie(x,z){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.62,1,.38),mats.zombie);body.position.y=1;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.BoxGeometry(.43,.42,.4),mats.zombie);head.position.y=1.73;g.add(head);const eyes=new THREE.Mesh(new THREE.BoxGeometry(.23,.06,.04),mats.pink);eyes.position.set(0,1.76,-.22);g.add(eyes);g.position.set(x,0,z);scene.add(g);zombies.push({mesh:g,hp:3,alive:true,cool:0,phase:Math.random()*6});}
 for(let i=0;i<20;i++){let x=(Math.random()-.5)*115,z=(Math.random()-.5)*115;if(Math.abs(x)<18&&Math.abs(z)<18)x+=30;makeZombie(x,z);}
+// A guard infected is already lurking in the shop's ground-floor stockroom.
+makeZombie(2.9,shopZ-1.2);
 function updateZombies(dt){let count=0;for(const z of zombies){if(!z.alive)continue;count++;const p=z.mesh.position,dx=player.pos.x-p.x,dz=player.pos.z-p.z,dist=Math.hypot(dx,dz);z.phase+=dt*7;z.mesh.rotation.z=Math.sin(z.phase)*.035;if(dist<34&&dist>.001){const speed=dist<1.45?0:2.15;const nx=p.x+dx/dist*speed*dt,nz=p.z+dz/dist*speed*dt;if(!blocked(nx,p.z))p.x=nx;if(!blocked(p.x,nz))p.z=nz;z.mesh.rotation.y=Math.atan2(-dx,-dz);}if(dist<1.55){z.cool-=dt;if(z.cool<=0){player.hp-=7;z.cool=1.1;say('YOU ARE TAKING DAMAGE');}}}$('hostiles').textContent='HOSTILES: '+count;}
 function update(dt){if(!started||player.dead)return;elapsed+=dt;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const wish=new THREE.Vector3();if(keys.KeyW)wish.add(f);if(keys.KeyS)wish.sub(f);if(keys.KeyD)wish.add(r);if(keys.KeyA)wish.sub(r);if(wish.lengthSq())wish.normalize();const sprint=(keys.ShiftLeft||keys.ShiftRight)&&player.st>0&&wish.lengthSq()>0;const speed=sprint?8:5;player.st=sprint?Math.max(0,player.st-25*dt):Math.min(100,player.st+15*dt);player.vel.x+=(wish.x*speed-player.vel.x)*Math.min(1,dt*12);player.vel.z+=(wish.z*speed-player.vel.z)*Math.min(1,dt*12);move(player.vel.x*dt,player.vel.z*dt);
-if(keys.Space&&player.onGround){player.vel.y=6.2;player.onGround=false;}player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;if(player.pos.y<1.7){player.pos.y=1.7;player.vel.y=0;player.onGround=true;}
+if(keys.Space&&player.onGround){player.vel.y=6.2;player.onGround=false;}player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;const floorY=1.7+floorHeight(player.pos.x,player.pos.z);if(player.pos.y<floorY){player.pos.y=floorY;player.vel.y=0;player.onGround=true;}
 if(grapple){const d=grapple.point.clone().sub(player.pos),length=d.length();if(length>grapple.length){const n=d.normalize();player.pos.addScaledVector(n,length-grapple.length);const radial=player.vel.dot(n);if(radial<0)player.vel.addScaledVector(n,-radial);}if(keys.KeyW)player.vel.addScaledVector(f,14*dt);}
 camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope)scene.remove(rope);if(grapple){rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([player.pos.clone(),grapple.point]),ropeMat);scene.add(rope);}
 attack=Math.max(0,attack-dt);blade.position.z=-.56-(attack>0?Math.sin((.42-attack)/.42*Math.PI)*.5:0);weapon.rotation.z=Math.sin(elapsed*8)*.015*(wish.lengthSq()?1:0);updateZombies(dt);
