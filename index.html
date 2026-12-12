@@ -14,6 +14,8 @@
 <div id="dead"><div><div class="tag red">SIGNAL LOST</div><h1>YOU FLATLINED</h1><p>District 09 keeps what it takes.</p><button onclick="location.reload()">REDEPLOY</button></div></div>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { buildGrid } from './vendor/graveyard-shift/src/nav/grid.js';
+import { createFlowField } from './vendor/graveyard-shift/src/nav/flowfield.js';
 const $=id=>document.getElementById(id);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x352d50);scene.fog=new THREE.FogExp2(0x705264,.008);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,350);camera.rotation.order='YXZ';scene.add(camera);
@@ -210,11 +212,40 @@ function move(dx,dz){
 function strike(){if(attack>0)return;attack=.52;bladeLunge=1;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));let killed=0;for(const z of zombies){if(!z.alive)continue;const d=z.mesh.position.clone().sub(player.pos);const dist=d.length();d.y=0;if(dist<3.3&&f.dot(d.normalize())>.2){z.hp-=2;z.mesh.position.addScaledVector(f,1);if(z.hp<=0){z.alive=false;scene.remove(z.mesh);player.scrap++;killed++;}}}say(killed?'INFECTED DOWN // +1 SCRAP':'BLADE SWING');}
 function toggleTether(){if(cableDetached){say('TETHER DISCONNECTED // PRESS T TO RECONNECT');return;}if(grapple){grapple=null;if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}say('GRAPPLE RELEASED // MOMENTUM KEPT');return;}const dir=new THREE.Vector3(-Math.sin(player.yaw),Math.sin(player.pitch),-Math.cos(player.yaw)).normalize();const ray=new THREE.Raycaster(player.pos,dir,0,36.6);let target=null,dist=36.6;for(const b of buildings){const a=new THREE.Box3(new THREE.Vector3(b.x-b.w/2,0,b.z-b.d/2),new THREE.Vector3(b.x+b.w/2,b.h,b.z+b.d/2));const hit=ray.ray.intersectBox(a,new THREE.Vector3());if(hit){const d=hit.distanceTo(player.pos);if(d>3&&d<dist){dist=d;target=hit;}}}if(target){const length=Math.min(dist,36.6);grapple={point:target.clone(),length,restLength:length};const toward=target.clone().sub(player.pos).normalize();const tangent=new THREE.Vector3().crossVectors(toward,new THREE.Vector3(0,1,0)).normalize();if(tangent.lengthSq()>.01)player.vel.addScaledVector(tangent,2.5);say('GRAPPLE LOCKED // SWING • R REEL • F PAY OUT');}else say('NO ANCHOR IN RANGE');}
 function scavenge(){let best=null,dist=2.8;for(const c of caches){if(c.used)continue;const d=c.mesh.position.distanceTo(player.pos);if(d<dist){dist=d;best=c;}}if(!best){say('NO CACHE IN REACH');return;}best.used=true;scene.remove(best.mesh);if(Math.random()<.7)player.scrap+=2;else player.cells++;say('CACHE LOOTED');}
+// Graveyard Shift (MIT) navigation integration: original walkability grid + Dijkstra flow field.
+const zombieNavGrid=buildGrid(
+ solids.map(s=>({min:[s.x-s.w/2,s.yMin,s.z-s.d/2],max:[s.x+s.w/2,s.yMax,s.z+s.d/2]})),
+ {min:[-90,0,-90],max:[90,4,90]},1,
+ {clearance:.32,bandMin:.1,bandMax:1.8,groundY:0}
+);
+const zombieNav=createFlowField(zombieNavGrid);
+let zombieNavClock=0;
 function makeZombie(x,z){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(.62,1,.38),mats.zombie);body.position.y=1;body.castShadow=true;g.add(body);const head=new THREE.Mesh(new THREE.BoxGeometry(.43,.42,.4),mats.zombie);head.position.y=1.73;g.add(head);const eyes=new THREE.Mesh(new THREE.BoxGeometry(.23,.06,.04),mats.pink);eyes.position.set(0,1.76,-.22);g.add(eyes);g.position.set(x,0,z);scene.add(g);zombies.push({mesh:g,hp:3,alive:true,cool:0,phase:Math.random()*6});}
 for(let i=0;i<20;i++){let x=(Math.random()-.5)*115,z=(Math.random()-.5)*115;if(Math.abs(x)<18&&Math.abs(z)<18)x+=30;makeZombie(x,z);}
 // A guard infected is already lurking in the shop's ground-floor stockroom.
 makeZombie(2.9,shopZ-1.2);
-function updateZombies(dt){let count=0;for(const z of zombies){if(!z.alive)continue;count++;const p=z.mesh.position,dx=player.pos.x-p.x,dz=player.pos.z-p.z,dist=Math.hypot(dx,dz);z.phase+=dt*7;z.mesh.rotation.z=Math.sin(z.phase)*.035;if(dist<34&&dist>.001){const speed=dist<1.45?0:2.15;const nx=p.x+dx/dist*speed*dt,nz=p.z+dz/dist*speed*dt;if(!blocked(nx,p.z))p.x=nx;if(!blocked(p.x,nz))p.z=nz;z.mesh.rotation.y=Math.atan2(-dx,-dz);}if(dist<1.55){z.cool-=dt;if(z.cool<=0){player.hp-=7;z.cool=1.1;say('YOU ARE TAKING DAMAGE');}}}$('hostiles').textContent='HOSTILES: '+count;}
+function updateZombies(dt){
+ zombieNavClock+=dt;
+ if(zombieNavClock>=.25){zombieNavClock=0;zombieNav.setTarget(player.pos.x,player.pos.z);}
+ let count=0;
+ for(const z of zombies){
+  if(!z.alive)continue;count++;
+  const p=z.mesh.position,dx=player.pos.x-p.x,dz=player.pos.z-p.z,dist=Math.hypot(dx,dz);
+  z.phase+=dt*7;z.mesh.rotation.z=Math.sin(z.phase)*.035;
+  if(dist<34&&dist>.001){
+   const dir=zombieNav.dir(p.x,p.z);
+   const hasPath=Math.hypot(dir[0],dir[1])>.01;
+   const mx=hasPath?dir[0]:dx/dist,mz=hasPath?dir[1]:dz/dist;
+   const speed=dist<1.45?0:2.15;
+   const nx=p.x+mx*speed*dt,nz=p.z+mz*speed*dt;
+   if(!blocked(nx,p.z))p.x=nx;
+   if(!blocked(p.x,nz))p.z=nz;
+   z.mesh.rotation.y=Math.atan2(-mx,-mz);
+  }
+  if(dist<1.55){z.cool-=dt;if(z.cool<=0){player.hp-=7;z.cool=1.1;say('YOU ARE TAKING DAMAGE');}}
+ }
+ $('hostiles').textContent='HOSTILES: '+count;
+}
 function update(dt){if(!started||player.dead)return;elapsed+=dt;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const wish=new THREE.Vector3();if(keys.KeyW)wish.add(f);if(keys.KeyS)wish.sub(f);if(keys.KeyD)wish.add(r);if(keys.KeyA)wish.sub(r);if(wish.lengthSq())wish.normalize();const sprint=(keys.ShiftLeft||keys.ShiftRight)&&player.st>0&&wish.lengthSq()>0;const speed=grapple?2:(sprint?8:5);player.st=sprint?Math.max(0,player.st-25*dt):Math.min(100,player.st+15*dt);player.vel.x+=(wish.x*speed-player.vel.x)*Math.min(1,dt*12);player.vel.z+=(wish.z*speed-player.vel.z)*Math.min(1,dt*12);move(player.vel.x*dt,player.vel.z*dt);
 if(keys.Space&&player.onGround){player.vel.y=6.2;player.onGround=false;}player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;const floorY=1.7+floorHeight(player.pos.x,player.pos.z);if(player.pos.y<floorY){player.pos.y=floorY;player.vel.y=0;player.onGround=true;}
 if(playerCollider)playerCollider.setTranslation({x:player.pos.x,y:player.pos.y-.85,z:player.pos.z},true);
