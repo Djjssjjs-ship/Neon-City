@@ -37,8 +37,35 @@ for(let i=0;i<45;i++){const p=new THREE.Mesh(new THREE.CircleGeometry(1+Math.ran
 const solids=[],buildings=[],caches=[],zombies=[];
 function addBox(x,y,z,w,h,d,mat,solid=true){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);if(solid)solids.push({x,z,w,d,yMin:y-h/2,yMax:y+h/2});return m;}
 function building(x,z,w,d,h){addBox(x,h/2,z,w,h,d,wallMat,true);buildings.push({x,z,w,d,h});for(let yy=3;yy<h-1;yy+=3)for(let xx=x-w/2+1.6;xx<x+w/2-1;xx+=3){addBox(xx,yy,z-d/2-.04,.9,1.1,.07,Math.random()>.5?mats.cyan:mats.pink,false);}const sign=addBox(x,h*.58,z-d/2-.1,Math.min(w-2,8),.35,.12,Math.random()>.5?mats.cyan:mats.pink,false);}
-// Keep a clear central avenue and spawn area.
-for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){if(Math.abs(i)<2&&Math.abs(j)<2)continue;const x=i*22,z=j*22;building(x,z,12+Math.random()*5,12+Math.random()*5,12+Math.random()*22);}
+// District street network: connected cross-streets, marked junctions and alleys.
+const streetMat=new THREE.MeshStandardMaterial({map:asphalt,color:0x89939a,roughness:.96});
+const markingMat=new THREE.MeshBasicMaterial({color:0xd8c6a7});
+const junctionMat=new THREE.MeshStandardMaterial({color:0x202a32,roughness:.95});
+function streetX(x,width=4.6){const road=new THREE.Mesh(new THREE.PlaneGeometry(width,220),streetMat);road.rotation.x=-Math.PI/2;road.position.set(x,.006,0);scene.add(road);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(.09,.035,220),curbMat);edge.position.set(x+side*(width/2),.025,0);scene.add(edge);}}
+function streetZ(z,width=4.6){const road=new THREE.Mesh(new THREE.PlaneGeometry(220,width),streetMat);road.rotation.x=-Math.PI/2;road.position.set(0,.007,z);scene.add(road);for(const side of [-1,1]){const edge=new THREE.Mesh(new THREE.BoxGeometry(220,.035,.09),curbMat);edge.position.set(0,.025,z+side*(width/2));scene.add(edge);}}
+const roadCoords=[];for(let k=-5;k<=4;k++)roadCoords.push(k*22+11);
+for(const x of roadCoords)streetX(x);
+for(const z of roadCoords)streetZ(z);
+// Painted broken centre lines and zebra crossings make junctions readable from street level.
+for(const x of roadCoords){for(let z=-104;z<108;z+=15){const dash=new THREE.Mesh(new THREE.BoxGeometry(.1,.025,3.2),markingMat);dash.position.set(x,.035,z);scene.add(dash);}}
+for(const z of roadCoords){for(let x=-104;x<108;x+=15){const dash=new THREE.Mesh(new THREE.BoxGeometry(3.2,.025,.1),markingMat);dash.position.set(x,.036,z);scene.add(dash);}}
+for(const x of roadCoords)for(const z of roadCoords){
+ const patch=new THREE.Mesh(new THREE.PlaneGeometry(5.2,5.2),junctionMat);patch.rotation.x=-Math.PI/2;patch.position.set(x,.018,z);scene.add(patch);
+ for(let n=-2;n<=2;n++){const stripe=new THREE.Mesh(new THREE.BoxGeometry(.42,.025,3.5),markingMat);stripe.position.set(x+n*.72,.045,z-3.2);scene.add(stripe);}
+}
+// Keep a clear central avenue and spawn area; vary block footprints and heights by district.
+for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){
+ if(Math.abs(i)<2&&Math.abs(j)<2)continue;
+ const x=i*22,z=j*22,industrial=Math.abs(i)>=3,commercial=Math.abs(i)<=1;
+ const w=12+Math.random()*4.5,d=12+Math.random()*4.5;
+ const h=industrial?8+Math.random()*12:commercial?18+Math.random()*24:12+Math.random()*18;
+ building(x,z,w,d,h);
+}
+// Extra alley cut-throughs and small service yards in selected blocks.
+for(const p of [[-55,-55],[-55,55],[55,-55],[55,55],[77,0],[-77,0]]){
+ const alley=new THREE.Mesh(new THREE.PlaneGeometry(2.8,13),streetMat);alley.rotation.x=-Math.PI/2;alley.position.set(p[0],.012,p[1]);scene.add(alley);
+ for(const side of [-1,1]){const lamp=new THREE.PointLight(0x25bcd4,.35,7);lamp.position.set(p[0]+side*1.2,2.4,p[1]);scene.add(lamp);}
+}
 for(let i=0;i<34;i++){let x=(Math.random()-.5)*160,z=(Math.random()-.5)*160;if(Math.abs(x)<10&&Math.abs(z)<10){x+=18;}const crate=addBox(x,.6,z,1.2,1.2,1.2,new THREE.MeshStandardMaterial({color:0x58636a,map:concrete}),true);caches.push({mesh:crate,used:false});}
 // Walk-in corner shop. The front wall has a real doorway; interior walls and props collide.
 const shopX=0,shopZ=-22,shopW=12,shopD=10,shopH=5;
@@ -191,8 +218,36 @@ function updateZombies(dt){let count=0;for(const z of zombies){if(!z.alive)conti
 function update(dt){if(!started||player.dead)return;elapsed+=dt;const f=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),r=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const wish=new THREE.Vector3();if(keys.KeyW)wish.add(f);if(keys.KeyS)wish.sub(f);if(keys.KeyD)wish.add(r);if(keys.KeyA)wish.sub(r);if(wish.lengthSq())wish.normalize();const sprint=(keys.ShiftLeft||keys.ShiftRight)&&player.st>0&&wish.lengthSq()>0;const speed=grapple?2:(sprint?8:5);player.st=sprint?Math.max(0,player.st-25*dt):Math.min(100,player.st+15*dt);player.vel.x+=(wish.x*speed-player.vel.x)*Math.min(1,dt*12);player.vel.z+=(wish.z*speed-player.vel.z)*Math.min(1,dt*12);move(player.vel.x*dt,player.vel.z*dt);
 if(keys.Space&&player.onGround){player.vel.y=6.2;player.onGround=false;}player.vel.y-=18*dt;player.pos.y+=player.vel.y*dt;const floorY=1.7+floorHeight(player.pos.x,player.pos.z);if(player.pos.y<floorY){player.pos.y=floorY;player.vel.y=0;player.onGround=true;}
 if(playerCollider)playerCollider.setTranslation({x:player.pos.x,y:player.pos.y-.85,z:player.pos.z},true);
-if(grapple){grapple.length=Math.max(4,grapple.length-(keys.KeyF?0:keys.KeyR?12:1.8)*dt);if(keys.KeyF)grapple.length=Math.min(36.6,grapple.length+8*dt);const toPlayer=player.pos.clone().sub(grapple.point),distance=toPlayer.length();if(distance>.001){const radial=toPlayer.multiplyScalar(1/distance);player.vel.addScaledVector(radial,-7.5*dt);if(distance>grapple.length){player.pos.copy(grapple.point).addScaledVector(radial,grapple.length);const outward=player.vel.dot(radial);if(outward>0)player.vel.addScaledVector(radial,-outward);}const viewForward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),viewRight=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),steer=new THREE.Vector3();if(keys.KeyW)steer.add(viewForward);if(keys.KeyS)steer.sub(viewForward);if(keys.KeyD)steer.add(viewRight);if(keys.KeyA)steer.sub(viewRight);steer.add(new THREE.Vector3(0,-1,0));steer.addScaledVector(radial,-steer.dot(radial));if(steer.lengthSq()>.001)player.vel.addScaledVector(steer.normalize(),9*dt);}}
-camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}if(grapple){const cableStart=tetherArm.blade.localToWorld(new THREE.Vector3(0,0,-.96));rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints([cableStart,grapple.point]),ropeMat);scene.add(rope);}
+if(grapple){
+ // One-sided rope constraint adapted from Stryde: slack cable applies no force.
+ // Reeling shortens the allowed radius; projection converts that correction into velocity,
+ // preserving tangential swing momentum instead of adding a constant inward spring.
+ const previous=player.pos.clone();
+ grapple.length=Math.max(4,grapple.length-(keys.KeyF?0:keys.KeyR?12:1.8)*dt);
+ if(keys.KeyF)grapple.length=Math.min(36.6,grapple.length+8*dt);
+ const offset=player.pos.clone().sub(grapple.point),distance=offset.length();
+ if(distance>0.0001){
+  const radial=offset.multiplyScalar(1/distance);
+  if(distance>grapple.length){
+   player.pos.copy(grapple.point).addScaledVector(radial,grapple.length);
+   player.vel.addScaledVector(player.pos.clone().sub(previous),1/Math.max(dt,.0001));
+   const outward=player.vel.dot(radial);
+   if(outward>0)player.vel.addScaledVector(radial,-outward);
+  }
+  const viewForward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw)),viewRight=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw)),steer=new THREE.Vector3();
+  if(keys.KeyW)steer.add(viewForward);if(keys.KeyS)steer.sub(viewForward);if(keys.KeyD)steer.add(viewRight);if(keys.KeyA)steer.sub(viewRight);
+  steer.add(new THREE.Vector3(0,-1,0));steer.addScaledVector(radial,-steer.dot(radial));
+  if(steer.lengthSq()>.001)player.vel.addScaledVector(steer.normalize(),7*dt);
+ }
+}
+camera.position.copy(player.pos);camera.rotation.set(player.pitch,player.yaw,0);if(rope){scene.remove(rope);rope.geometry.dispose();rope=null;}if(grapple){
+ const cableStart=tetherArm.blade.localToWorld(new THREE.Vector3(0,0,-.96));
+ const cableEnd=grapple.point,span=cableEnd.clone().sub(cableStart),distance=span.length();
+ const slack=Math.max(0,grapple.length-distance),sag=Math.min(3.2,slack*.22);
+ const points=[];
+ for(let i=0;i<=12;i++){const t=i/12;const p=cableStart.clone().lerp(cableEnd,t);p.y-=Math.sin(Math.PI*t)*sag;points.push(p);}
+ rope=new THREE.Line(new THREE.BufferGeometry().setFromPoints(points),ropeMat);scene.add(rope);
+}
 attack=Math.max(0,attack-dt);bladeLunge=Math.max(0,bladeLunge-dt*2.7);const thrust=attack>0?Math.sin((.52-attack)/.52*Math.PI):0;
 petalOpen=THREE.MathUtils.damp(petalOpen,grapple?1:0,10,dt);
 for(const arm of arms){
